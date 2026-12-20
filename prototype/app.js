@@ -6,7 +6,10 @@
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const query = new URL(window.location.href);
-  let propertyId = catalog[query.searchParams.get("property")] ? query.searchParams.get("property") : ids[0];
+  // Only own catalog IDs are valid. Inherited Object keys such as constructor
+  // and __proto__ are not properties and must never crash a shared demo URL.
+  const requestedProperty = query.searchParams.get("property");
+  let propertyId = ids.includes(requestedProperty) ? requestedProperty : ids[0];
   let index = 0;
   let lastWheel = 0;
   let touchStart = null;
