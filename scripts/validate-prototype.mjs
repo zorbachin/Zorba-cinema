@@ -115,6 +115,61 @@ if (!/<meta\s+name=["']robots["']\s+content=["']noindex,nofollow["']/i.test(html
   pass("review prototype remains noindex,nofollow");
 }
 
+// Execute the actual app entry point in an isolated minimal DOM. A public share
+// URL must never treat inherited object keys as a valid property.
+const appSource = fs.readFileSync(path.join(root, "prototype/app.js"), "utf8");
+const urlCases = [
+  ["", "17-ocean"],
+  ["?property=17-ocean#kitchen", "17-ocean", "kitchen"],
+  ["?property=columbus-01#entry", "columbus-01", "entry"],
+  ["?property=constructor", "17-ocean"],
+  ["?property=__proto__", "17-ocean"],
+  ["?property=toString", "17-ocean"],
+  ["?property=hasOwnProperty", "17-ocean"],
+  ["?property=%63onstructor#%E0%A4%A", "17-ocean"],
+  ["?property=unknown", "17-ocean"],
+  ["?property=", "17-ocean"],
+];
+for (const [suffix, expectedId, expectedScene] of urlCases) {
+  const location = new URL("https://example.test/prototype/" + suffix);
+  const app = {
+    innerHTML: "",
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const announcement = { textContent: "" };
+  let canonical;
+  try {
+    vm.runInNewContext(appSource, {
+      window: {
+        CINEMATIC_LISTINGS: catalog,
+        location,
+        matchMedia: () => ({ matches: true }),
+      },
+      document: {
+        activeElement: null,
+        getElementById: (id) => id === "app" ? app : announcement,
+      },
+      location,
+      URL,
+      history: { replaceState: (_state, _title, url) => { canonical = url; } },
+      addEventListener: () => {},
+    }, { filename: "prototype/app.js", timeout: 1000 });
+    const expected = catalog[expectedId];
+    const scene = expectedScene || expected.scenes[0].id;
+    if (!canonical || canonical.searchParams.get("property") !== expectedId ||
+        canonical.hash !== "#" + scene ||
+        !app.innerHTML.includes(expected.label) ||
+        !announcement.textContent.startsWith(expected.label + ". Scene ")) {
+      fail("shared URL did not render and canonicalize: " + JSON.stringify(suffix));
+    } else {
+      pass("shared URL renders and canonicalizes: " + JSON.stringify(suffix));
+    }
+  } catch (error) {
+    fail("shared URL crashed: " + JSON.stringify(suffix) + " — " + error.message);
+  }
+}
+
 if (failures) {
   console.error("\nPROTOTYPE GATE: FAIL — " + failures + " issue(s).");
   process.exitCode = 1;
