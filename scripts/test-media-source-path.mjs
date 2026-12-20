@@ -14,6 +14,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const requiredFiles = [
   "scripts/validate-prototype.mjs",
   "prototype/data.js",
+  "prototype/app.js",
   "prototype/index.html",
   "properties/17-ocean/property.ts",
   "properties/17-ocean/MEDIA-MANIFEST.json",
