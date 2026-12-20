@@ -17,3 +17,16 @@ This repository is the source of truth for code, assets, manifests and builder h
 - $3,500–$5,000+: bespoke agent/brokerage immersive site.
 
 All concept properties must be clearly labeled as concepts. Never fabricate a client, listing, testimonial, publication quote or performance metric.
+
+## Offerability handoff — 2026-12-20 (internal, not release approval)
+
+The shared property URL now accepts only actual catalog IDs. Invalid/inherited keys (including `constructor`, `__proto__`, and `toString`) fall back to 17 OCEAN rather than crashing. Valid property and scene URLs retain their selection. Implementation [65f4e70](https://github.com/zorbachin/Zorba-cinema/commit/65f4e70404888d3941c7522d4efce3deff3873cb); 10 URL regression cases [488dc1a](https://github.com/zorbachin/Zorba-cinema/commit/488dc1a94aa2d561931939395d555d985940f407); source-path fixture update [c24bb8f](https://github.com/zorbachin/Zorba-cinema/commit/c24bb8fd68ed4f13160568bfd5c9e79e26000138). Initial CI failed because the existing fixture did not copy app.js; corrected engine [CI run 50661006017](https://github.com/zorbachin/Zorba-cinema/actions/runs/50661006017) passed Node truth/interaction gates and actual Chromium tests of both concepts. The new ten URL cases use a minimal DOM, not a physical device.
+
+**Still NOT OFFERABLE.** Both production media directories were absent on Dec 20. Asset Script Factory owns source-locked approved production media; exact missing slots:
+
+- 17 OCEAN: 01-arrival-coast, 02-approach-exterior, 03-threshold-door, 04-living-hero, 05-kitchen, 06-primary-suite, 07-bath-wellness, 08-terrace, 09-location, 10-night-exterior, hero-4x5 (crop from 02 or 04).
+- Columbus 01: 01-exterior, 02-entry, 03-great-room, 04-kitchen, 05-primary-suite, 06-primary-bath, 07-backyard-patio, 08-floorplan-placeholder, 09-neighborhood, 10-evening-exterior, hero-4x5 (crop from 01).
+
+Use the existing [17 OCEAN brief](properties/17-ocean/ASSET-SCRIPT-PACK.md) and [Columbus brief](properties/columbus-01/ASSET-SCRIPT-PACK.md) and their respective MEDIA-MANIFEST.json files. Ten 16:9+ masters with long edge at least 2560px and one 4:5 hero per property; retain GENERATED_CONCEPT disclosures, source identity, rights and contact-sheet continuity approval. Prefer lowercase extensions supported by the prototype. No invented listing facts or unapproved generation.
+
+Existing Cinema builder: ingest the approved packs, run media validator and engine CI, verify anonymous public proof, actual mobile devices/accessibility and the enquiry route/receipt before separately authorized release. No production merge, deployment, spend or outreach performed. Shared Bridge was read first; its update returned HTTP 400 FAILED_PRECONDITION, so this receipt is preserved here in the canonical branch.
