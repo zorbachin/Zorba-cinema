@@ -170,6 +170,74 @@ for (const [suffix, expectedId, expectedScene] of urlCases) {
   }
 }
 
+
+ // Execute real gesture handlers against the actual catalog and app entry point.
+ // Modified wheels and multi-touch gestures must not hijack native zoom.
+ const contact = (x, identifier = 1) => ({ clientX: x, clientY: 100, identifier });
+ const touchEvent = (touches, changedTouches) => ({ touches, changedTouches });
+ const wheelEvent = (flags = {}) => ({
+   deltaY: 100, preventDefault() { this.defaultPrevented = true; }, ...flags
+ });
+ const gestureCases = [
+   ["ordinary wheel advances", (h, hash, next) => {
+     const e = wheelEvent(); h.wheel(e); return e.defaultPrevented && hash() === next;
+   }],
+   ...["ctrlKey", "metaKey", "altKey", "shiftKey"].map(key => [
+     key + " wheel remains native", (h, hash, next, first) => {
+       const e = wheelEvent({ [key]: true }); h.wheel(e); return !e.defaultPrevented && hash() === first;
+     }
+   ]),
+   ["single finger swipe advances", (h, hash, next) => {
+     h.touchstart(touchEvent([contact(100)], [contact(100)]));
+     h.touchend(touchEvent([], [contact(10)])); return hash() === next;
+   }],
+   ["two-finger pinch ignored", (h, hash, next, first) => {
+     h.touchstart(touchEvent([contact(100), contact(200, 2)], [contact(100), contact(200, 2)]));
+     h.touchend(touchEvent([contact(200, 2)], [contact(10)]));
+     h.touchend(touchEvent([], [contact(290, 2)])); return hash() === first;
+   }],
+   ["second finger cancels swipe", (h, hash, next, first) => {
+     h.touchstart(touchEvent([contact(100)], [contact(100)]));
+     h.touchstart(touchEvent([contact(100), contact(200, 2)], [contact(200, 2)]));
+     h.touchend(touchEvent([contact(100)], [contact(290, 2)]));
+     h.touchend(touchEvent([], [contact(10)])); return hash() === first;
+   }],
+   ["simultaneous finger lift ignored", (h, hash, next, first) => {
+     h.touchstart(touchEvent([contact(100)], [contact(100)]));
+     h.touchend(touchEvent([], [contact(10), contact(290, 2)])); return hash() === first;
+   }],
+   ["mismatched contact ignored", (h, hash, next, first) => {
+     h.touchstart(touchEvent([contact(100)], [contact(100)]));
+     h.touchend(touchEvent([], [contact(10, 2)])); return hash() === first;
+   }],
+   ["cancel resets gesture", (h, hash, next, first) => {
+     h.touchstart(touchEvent([contact(100)], [contact(100)]));
+     h.touchcancel(); h.touchend(touchEvent([], [contact(10)])); return hash() === first;
+   }],
+ ];
+ for (const [propertyId, item] of Object.entries(catalog)) {
+   const first = "#" + item.scenes[0].id;
+   const next = "#" + item.scenes[1].id;
+   for (const [name, check] of gestureCases) {
+     const location = new URL("https://example.test/prototype/?property=" + propertyId + first);
+     const handlers = {};
+     const app = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };
+     const announcement = { textContent: "" };
+     let canonical;
+     try {
+       vm.runInNewContext(appSource, {
+         window: { CINEMATIC_LISTINGS: catalog, location, matchMedia: () => ({ matches: true }) },
+         document: { activeElement: null, getElementById: id => id === "app" ? app : announcement },
+         location, URL,
+         history: { replaceState: (_state, _title, url) => { canonical = url; } },
+         addEventListener: (event, handler) => { handlers[event] = handler; },
+       }, { filename: "prototype/app.js", timeout: 1000 });
+       if (check(handlers, () => canonical.hash, next, first)) pass(propertyId + " " + name);
+       else fail(propertyId + " " + name);
+     } catch (error) { fail(propertyId + " " + name + " — " + error.message); }
+   }
+ }
+
 if (failures) {
   console.error("\nPROTOTYPE GATE: FAIL — " + failures + " issue(s).");
   process.exitCode = 1;
