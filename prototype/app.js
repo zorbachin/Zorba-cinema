@@ -183,6 +183,8 @@
   });
 
   addEventListener("wheel", (event) => {
+    // Trackpad pinch produces Ctrl+wheel; do not cancel native browser zoom.
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (app.querySelector("#explain")?.open || event.target?.closest?.("dialog, .scene-nav")) return;
     const now = Date.now();
     if (Math.abs(event.deltaY) < 24 || now - lastWheel < 700) return;
@@ -198,22 +200,24 @@
   }
 
   addEventListener("touchstart", (event) => {
-    if (app.querySelector("#explain")?.open || isTouchControl(event.target)) {
+    if ((event.touches?.length ?? 1) > 1 || (event.changedTouches?.length ?? 1) > 1 ||
+        app.querySelector("#explain")?.open || isTouchControl(event.target)) {
       touchStart = null;
       return;
     }
     const touch = event.changedTouches?.[0];
-    touchStart = touch ? { x: touch.clientX, y: touch.clientY } : null;
+    touchStart = touch ? { x: touch.clientX, y: touch.clientY, id: touch.identifier } : null;
   }, { passive: true });
 
   addEventListener("touchend", (event) => {
-    if (app.querySelector("#explain")?.open || isTouchControl(event.target)) {
+    if ((event.touches?.length ?? 0) > 0 || (event.changedTouches?.length ?? 1) > 1 ||
+        app.querySelector("#explain")?.open || isTouchControl(event.target)) {
       touchStart = null;
       return;
     }
     if (!touchStart) return;
     const touch = event.changedTouches?.[0];
-    if (!touch) { touchStart = null; return; }
+    if (!touch || touch.identifier !== touchStart.id) { touchStart = null; return; }
     const dx = touch.clientX - touchStart.x;
     const dy = touch.clientY - touchStart.y;
     touchStart = null;
