@@ -5,6 +5,8 @@
   if (!app || !ids.length) return;
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // Match the CSS reflow breakpoint; native scroll takes priority over gestures.
+  const compactLayout = () => window.innerHeight <= 600 || window.innerWidth <= 350;
   const query = new URL(window.location.href);
   // Only own catalog IDs are valid. Inherited Object keys such as constructor
   // and __proto__ are not properties and must never crash a shared demo URL.
@@ -170,7 +172,7 @@
 
   addEventListener("keydown", (event) => {
     // Preserve native keyboard behavior for buttons, links, fields and the open dialog.
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
+    if (compactLayout() || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
     if (event.target?.closest?.("button, a, input, textarea, select, summary, [contenteditable], [role='button'], [role='link'], [role='textbox']")) return;
     if (app.querySelector("#explain")?.open) return;
     if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(event.key)) {
@@ -184,7 +186,7 @@
 
   addEventListener("wheel", (event) => {
     // Trackpad pinch produces Ctrl+wheel; do not cancel native browser zoom.
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (compactLayout() || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (app.querySelector("#explain")?.open || event.target?.closest?.("dialog, .scene-nav")) return;
     const now = Date.now();
     if (Math.abs(event.deltaY) < 24 || now - lastWheel < 700) return;
@@ -200,7 +202,7 @@
   }
 
   addEventListener("touchstart", (event) => {
-    if ((event.touches?.length ?? 1) > 1 || (event.changedTouches?.length ?? 1) > 1 ||
+    if (compactLayout() || (event.touches?.length ?? 1) > 1 || (event.changedTouches?.length ?? 1) > 1 ||
         app.querySelector("#explain")?.open || isTouchControl(event.target)) {
       touchStart = null;
       return;
@@ -210,7 +212,7 @@
   }, { passive: true });
 
   addEventListener("touchend", (event) => {
-    if ((event.touches?.length ?? 0) > 0 || (event.changedTouches?.length ?? 1) > 1 ||
+    if (compactLayout() || (event.touches?.length ?? 0) > 0 || (event.changedTouches?.length ?? 1) > 1 ||
         app.querySelector("#explain")?.open || isTouchControl(event.target)) {
       touchStart = null;
       return;
