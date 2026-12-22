@@ -32,3 +32,27 @@ dialog .contact-email{color:#fff;font-weight:700;overflow-wrap:anywhere}
   .overview-action .label-full{display:none}
   .overview-action .label-short{display:inline}
 }
+
+
+/* At zoomed/narrow or short landscape viewports, let the visitor read and
+   scroll the whole scene. Fixed cinematic overlays otherwise clip copy,
+   disclosure and the final CTA behind the navigation. */
+@media (max-height:600px), (max-width:350px){
+  html,body,#app{height:auto;min-height:100%;overflow-x:hidden}
+  body{overflow-y:auto}
+  .shell{height:auto;min-height:100dvh}
+  .topbar{position:relative;height:auto;min-height:64px;padding:8px 13px;flex-wrap:wrap;gap:8px;background:#101214}
+  .topbar-tools,.property-switch{flex-wrap:wrap}
+  .topbar-tools{max-width:100%}
+  .stage{display:flex;flex-direction:column;gap:20px;height:auto;min-height:calc(100dvh - 64px);padding:64px 16px 18px;overflow:hidden}
+  .scene-count{display:none}
+  .asset-pending span{top:12px;right:12px}
+  .copy{position:relative;inset:auto;width:100%;max-width:650px;margin-top:auto;overflow-wrap:anywhere}
+  .copy h1{font-size:clamp(36px,9vw,64px);line-height:1;max-width:100%}
+  .body,.disclosure{max-width:100%}
+  .disclosure{font-size:11px;color:#e4e4e4}
+  .scene-nav{position:relative;inset:auto;transform:none;flex-direction:row;gap:4px;width:100%;max-width:100%;max-height:none;overflow-x:auto;overflow-y:hidden;padding:4px 2px 8px;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+  .scene-nav button{width:44px;height:44px;flex:0 0 44px;min-width:44px;border-right:0;border-bottom:1px solid rgba(255,255,255,.25);scroll-snap-align:start}
+  .scene-nav button.active{border-bottom-color:var(--accent)}
+  .controls{position:relative;inset:auto;width:100%;margin-top:0}
+}
