@@ -138,10 +138,59 @@ async function runOne({ id, start, last, other }, mobileWidth = null) {
   }
 }
 
+
+async function runCompact(item, viewport) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  try {
+    await page.goto(root + "/prototype/?property=" + item.id + "#" + item.last, { waitUntil: "domcontentloaded" });
+    const cta = page.locator('[data-action="explain"]');
+    await cta.waitFor();
+    const layout = await page.evaluate(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const topbar = box(".topbar"), copy = box(".copy"), nav = box(".scene-nav"), controls = box(".controls");
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        scrollHeight: document.documentElement.scrollHeight,
+        topbarBottom: topbar.bottom, copyTop: copy.top, copyBottom: copy.bottom,
+        navTop: nav.top, navBottom: nav.bottom, controlsTop: controls.top,
+        copyPosition: getComputedStyle(document.querySelector(".copy")).position,
+        bodyOverflow: getComputedStyle(document.body).overflowY,
+      };
+    });
+    assert.equal(layout.copyPosition, "relative", "compact scene content uses normal flow");
+    assert.equal(layout.bodyOverflow, "auto", "native vertical scrolling enabled");
+    assert.ok(layout.scrollWidth <= viewport.width + 1, "no document-level horizontal overflow");
+    assert.ok(layout.copyTop >= layout.topbarBottom && layout.navTop >= layout.copyBottom && layout.controlsTop >= layout.navBottom,
+      "header, copy/disclosure, scene index and controls do not overlap");
+    const originalHash = new URL(page.url()).hash;
+    await page.locator(".stage").focus();
+    await page.keyboard.press("PageUp");
+    assert.equal(new URL(page.url()).hash, originalHash, "native scroll key must not change scene");
+    // A negative wheel delta from the last scene would navigate backward in the normal cinematic layout.
+    const wheel = await page.locator(".copy").evaluate(el => {
+      const event = new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    assert.equal(wheel, false, "compact wheel remains native");
+    assert.equal(new URL(page.url()).hash, originalHash, "compact wheel leaves selected scene unchanged");
+    await cta.scrollIntoViewIfNeeded();
+    await cta.click();
+    assert.equal(await page.locator("#explain").evaluate(el => el.open), true, "final CTA remains reachable");
+    await page.keyboard.press("Escape");
+    await page.locator('[data-action="prev"]').click();
+    assert.notEqual(new URL(page.url()).hash, originalHash, "explicit scene controls remain functional");
+    checked++;
+    console.log("PASS Chromium compact " + item.id + " / " + viewport.width + "x" + viewport.height);
+  } finally { await context.close(); }
+}
+
 try {
   for (const item of cases) {
     await runOne(item);
     for (const width of [390, 430]) await runOne(item, width);
+    for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 640, height: 400 }]) await runCompact(item, viewport);
   }
   const context = await browser.newContext({ reducedMotion: "reduce" });
   const page = await context.newPage();
