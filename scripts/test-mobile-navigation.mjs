@@ -23,9 +23,12 @@ const context = {
   app: { querySelector: () => ({ open: dialogOpen }) },
   addEventListener: (name, fn) => listeners.set(name, fn),
   go: (delta) => { transitions += delta; },
-  Date
+  Date,
+  window: { innerWidth: 390, innerHeight: 844 }
 };
-vm.runInNewContext("let touchStart = null; let lastWheel = 0;\n" + source.slice(from, to), context);
+const compactDefinition = source.match(/^\s*const compactLayout = .*;$/m)?.[0];
+assert.ok(compactDefinition, "expected canonical compact-layout predicate");
+vm.runInNewContext("let touchStart = null; let lastWheel = 0;\n" + compactDefinition + "\n" + source.slice(from, to), context);
 for (const event of ["wheel", "touchstart", "touchend", "touchcancel"]) {
   assert.equal(typeof listeners.get(event), "function", event + " handler installed");
 }
@@ -67,6 +70,16 @@ assert.equal(transitions, 1, "wheel over the scrollable scene index remains nati
 wheel("stage");
 assert.equal(transitions, 2, "wheel over the stage still changes scenes");
 assert.equal(defaultPrevented, 1, "only stage scene navigation prevents wheel defaults");
+context.window.innerHeight = 390;
+touch("stage");
+wheel("stage");
+assert.equal(transitions, 2, "compact viewport preserves native touch and wheel scrolling");
+assert.equal(defaultPrevented, 1, "compact viewport does not prevent wheel defaults");
+context.window.innerHeight = 844;
+context.window.innerWidth = 320;
+touch("stage");
+wheel("stage");
+assert.equal(transitions, 2, "narrow viewport preserves native touch and wheel scrolling");
 assert.match(css, /\.scene-nav button\{width:44px;height:44px;min-width:44px;min-height:44px/);
 assert.match(css, /overflow-x:auto;overflow-y:hidden/);
 assert.match(css, /\.property-switch button,\.controls button,\.concept-cta,dialog button,dialog \.contact-action\{min-height:44px\}/);
