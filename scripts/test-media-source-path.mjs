@@ -65,3 +65,54 @@ test("canonical scene sources pass while same-basename unapproved destinations f
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }
 });
+
+
+// Isolate duplicate detection from image codecs: deterministic fake probe
+// executables deliberately approve the test bytes. The production validator
+// still requires actual ffmpeg decoding and ffprobe geometry.
+test("media gate rejects byte-identical required frames within and across properties", () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cinema-duplicate-media-"));
+  try {
+    const files = ["scripts/validate-media.mjs",
+      "properties/17-ocean/MEDIA-MANIFEST.json",
+      "properties/columbus-01/MEDIA-MANIFEST.json"];
+    for (const rel of files) {
+      const destination = path.join(tempRoot, rel);
+      fs.mkdirSync(path.dirname(destination), { recursive: true });
+      fs.copyFileSync(path.join(root, rel), destination);
+    }
+    const bin = path.join(tempRoot, "bin");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, "ffmpeg"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, "ffprobe"), '#!/bin/sh\ncase "$*" in\n*hero-4x5*) echo \'{"streams":[{"width":2048,"height":2560}]}\' ;;\n*) echo \'{"streams":[{"width":2560,"height":1440}]}\' ;;\nesac\n', { mode: 0o755 });
+    const scenes = {};
+    for (const id of ["17-ocean", "columbus-01"]) {
+      const manifest = JSON.parse(fs.readFileSync(path.join(tempRoot, "properties", id, "MEDIA-MANIFEST.json"), "utf8"));
+      const dir = path.join(tempRoot, manifest.mediaDirectory);
+      fs.mkdirSync(dir, { recursive: true });
+      scenes[id] = manifest.requiredFrames.map(base => path.join(dir, base + ".webp"));
+      for (const name of [...scenes[id], path.join(dir, manifest.requiredCrop.basename + ".webp")]) {
+        fs.writeFileSync(name, "unique fixture: " + name);
+      }
+    }
+    const run = () => spawnSync(process.execPath, [path.join(tempRoot, files[0])], {
+      encoding: "utf8", timeout: 30000, env: {...process.env, PATH: bin + path.delimiter + process.env.PATH}
+    });
+    const baseline = run();
+    assert.equal(baseline.status, 0, baseline.stdout + baseline.stderr);
+    const [first, second] = scenes["17-ocean"];
+    const original = fs.readFileSync(second);
+    fs.copyFileSync(first, second);
+    const samePack = run();
+    assert.equal(samePack.status, 1, samePack.stdout + samePack.stderr);
+    assert.match(samePack.stdout, /02-approach-exterior\.webp matches 17-ocean\/01-arrival-coast\.webp/);
+    fs.writeFileSync(second, original);
+    const cross = scenes["columbus-01"][0];
+    fs.copyFileSync(first, cross);
+    const crossPack = run();
+    assert.equal(crossPack.status, 1, crossPack.stdout + crossPack.stderr);
+    assert.match(crossPack.stdout, /01-exterior\.webp matches 17-ocean\/01-arrival-coast\.webp/);
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
