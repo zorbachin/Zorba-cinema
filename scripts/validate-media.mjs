@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
@@ -14,6 +15,9 @@ const manifestPaths = [
 ];
 
 let failures = 0;
+// A copied frame is not evidence of a distinct scene or property. Keep this
+// registry across both packs, and compare bytes regardless of file extension.
+const seenMedia = new Map();
 
 function filesByBasename(dir, extensions) {
   if (!fs.existsSync(dir)) return new Map();
@@ -86,6 +90,7 @@ for (const relManifest of manifestPaths) {
   const zeroByte = [];
   const undecodable = [];
   const unsuitable = [];
+  const duplicates = [];
 
   for (const base of expected) {
     const matches = byBase.get(base) || [];
@@ -100,6 +105,13 @@ for (const relManifest of manifestPaths) {
         else {
           const geometryIssue = verifyImageGeometry(filename, base === manifest.requiredCrop.basename);
           if (geometryIssue) unsuitable.push({ name: matches[0], reason: geometryIssue });
+          else {
+            const digest = createHash("sha256").update(fs.readFileSync(filename)).digest("hex");
+            const slot = manifest.propertyId + "/" + matches[0];
+            const previous = seenMedia.get(digest);
+            if (previous) duplicates.push({ name: matches[0], previous });
+            else seenMedia.set(digest, slot);
+          }
         }
       }
     }
@@ -110,7 +122,7 @@ for (const relManifest of manifestPaths) {
     .flatMap(([, names]) => names)
     .sort();
 
-  const pass = missing.length === 0 && ambiguous.length === 0 && zeroByte.length === 0 && undecodable.length === 0 && unsuitable.length === 0;
+  const pass = missing.length === 0 && ambiguous.length === 0 && zeroByte.length === 0 && undecodable.length === 0 && unsuitable.length === 0 && duplicates.length === 0;
   if (!pass) failures += 1;
 
   console.log("\n[" + manifest.propertyId + "] " + (pass ? "PASS" : "NOT READY"));
@@ -143,6 +155,11 @@ for (const relManifest of manifestPaths) {
     for (const item of unsuitable) console.log("  - " + item.name + ": " + item.reason);
   }
 
+  if (duplicates.length) {
+    console.log("byte-identical images reused across required slots (distinct production frames required):");
+    for (const item of duplicates) console.log("  - " + item.name + " matches " + item.previous);
+  }
+
   if (unexpected.length) {
     console.log("extra files (allowed, but not counted toward readiness):");
     for (const name of unexpected) console.log("  - " + name);
@@ -154,8 +171,8 @@ for (const relManifest of manifestPaths) {
 }
 
 if (failures) {
-  console.error("\nMEDIA GATE: FAIL — " + failures + " property pack(s) incomplete, ambiguous or unreadable.");
+  console.error("\nMEDIA GATE: FAIL — " + failures + " property pack(s) incomplete, ambiguous, unsuitable, duplicated or unreadable.");
   process.exitCode = 1;
 } else {
-  console.log("\nMEDIA GATE: PASS — both required media packs decode; continuity approval is separate.");
+  console.log("\nMEDIA GATE: PASS — both required media packs decode and have distinct bytes; visual continuity and approval are separate.");
 }
