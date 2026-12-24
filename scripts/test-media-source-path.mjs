@@ -101,6 +101,21 @@ test("media gate rejects byte-identical required frames within and across proper
     const baseline = run();
     assert.equal(baseline.status, 0, baseline.stdout + baseline.stderr);
     const [first, second] = scenes["17-ocean"];
+    // Linux/static-host requests are case-sensitive; a .WEBP cannot satisfy
+    // the renderer's lowercase .webp/.jpg/.jpeg/.png/.avif fallback sequence.
+    const uppercase = first.replace(/\.webp$/, ".WEBP");
+    fs.renameSync(first, uppercase);
+    const wrongCase = run();
+    assert.equal(wrongCase.status, 1, wrongCase.stdout + wrongCase.stderr);
+    assert.match(wrongCase.stdout, /wrong-case image extensions/);
+    assert.match(wrongCase.stdout, /01-arrival-coast\.WEBP/);
+    fs.copyFileSync(uppercase, first);
+    const ambiguousCase = run();
+    assert.equal(ambiguousCase.status, 1, ambiguousCase.stdout + ambiguousCase.stderr);
+    assert.match(ambiguousCase.stdout, /ambiguous basenames/);
+    fs.unlinkSync(uppercase);
+    const restoredCase = run();
+    assert.equal(restoredCase.status, 0, restoredCase.stdout + restoredCase.stderr);
     const original = fs.readFileSync(second);
     fs.copyFileSync(first, second);
     const samePack = run();
