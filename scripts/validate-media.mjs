@@ -24,8 +24,8 @@ function filesByBasename(dir, extensions) {
   const map = new Map();
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (!entry.isFile()) continue;
-    const ext = path.extname(entry.name).toLowerCase();
-    if (!extensions.includes(ext)) continue;
+    const ext = path.extname(entry.name);
+    if (!extensions.includes(ext.toLowerCase())) continue;
     const base = path.basename(entry.name, ext);
     const list = map.get(base) || [];
     list.push(entry.name);
@@ -91,12 +91,16 @@ for (const relManifest of manifestPaths) {
   const undecodable = [];
   const unsuitable = [];
   const duplicates = [];
+  const wrongCase = [];
 
   for (const base of expected) {
     const matches = byBase.get(base) || [];
     if (matches.length === 0) missing.push(base);
     if (matches.length > 1) ambiguous.push({ base, matches });
-    if (matches.length === 1) {
+    for (const name of matches) {
+      if (!manifest.allowedExtensions.includes(path.extname(name))) wrongCase.push(name);
+    }
+    if (matches.length === 1 && !wrongCase.includes(matches[0])) {
       const filename = path.join(mediaDir, matches[0]);
       if (fs.statSync(filename).size === 0) zeroByte.push(matches[0]);
       else {
@@ -122,7 +126,7 @@ for (const relManifest of manifestPaths) {
     .flatMap(([, names]) => names)
     .sort();
 
-  const pass = missing.length === 0 && ambiguous.length === 0 && zeroByte.length === 0 && undecodable.length === 0 && unsuitable.length === 0 && duplicates.length === 0;
+  const pass = missing.length === 0 && ambiguous.length === 0 && zeroByte.length === 0 && undecodable.length === 0 && unsuitable.length === 0 && duplicates.length === 0 && wrongCase.length === 0;
   if (!pass) failures += 1;
 
   console.log("\n[" + manifest.propertyId + "] " + (pass ? "PASS" : "NOT READY"));
@@ -160,6 +164,11 @@ for (const relManifest of manifestPaths) {
     for (const item of duplicates) console.log("  - " + item.name + " matches " + item.previous);
   }
 
+  if (wrongCase.length) {
+    console.log("wrong-case image extensions (browser requests lowercase paths; rename before ingestion):");
+    for (const name of wrongCase) console.log("  - " + name);
+  }
+
   if (unexpected.length) {
     console.log("extra files (allowed, but not counted toward readiness):");
     for (const name of unexpected) console.log("  - " + name);
@@ -171,7 +180,7 @@ for (const relManifest of manifestPaths) {
 }
 
 if (failures) {
-  console.error("\nMEDIA GATE: FAIL — " + failures + " property pack(s) incomplete, ambiguous, unsuitable, duplicated or unreadable.");
+  console.error("\nMEDIA GATE: FAIL — " + failures + " property pack(s) incomplete, ambiguous, unsuitable, duplicated, wrong-case or unreadable.");
   process.exitCode = 1;
 } else {
   console.log("\nMEDIA GATE: PASS — both required media packs decode and have distinct bytes; visual continuity and approval are separate.");
